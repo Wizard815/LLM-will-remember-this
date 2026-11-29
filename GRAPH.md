@@ -40,20 +40,20 @@ Notes besides the hubs that tie clusters together. If one goes stale, the cluste
 Links between two clusters that don't go through a hub.
 
 - [[LLM Inference Stack]] → [[ReMarkable OCR Pipeline]]: "- Exited around early September 2026. The [[ReMarkable OCR Pipeline]] used it, so check that pipeline."
-- [[Plex Media Conversion Pipeline]] → [[Codebox]]: "related: [[Codebox]]"
+- [[Codebox]] → [[Plex Media Conversion Pipeline]]: "related: ["[[Homelab]]", "[[RaidLab]]", "[[Plex Media Conversion Pipeline]]", "[[GitHub Repos]]"]"
 
 ## Links worth adding
 
 Notes that share neighbours but don't link to each other. Ingest decides; nothing is linked automatically.
 
-- [[GitHub Repos]] and [[LLMWIKI]]: both link to [[RaidLab]], [[Odysseus]]
+- [[GitHub Repos]] and [[LLMWIKI]]: both link to [[Odysseus]], [[RaidLab]]
 - [[LLM Inference Stack]] and [[LLMWIKI]]: both link to [[RaidLab]], [[Odysseus]]
-- [[Odysseus]] and [[ReMarkable OCR Pipeline]]: both link to [[GitHub Repos]], [[LLM Inference Stack]]
-- [[RaidLab]] and [[ReMarkable OCR Pipeline]]: both link to [[GitHub Repos]], [[LLM Inference Stack]]
+- [[Odysseus]] and [[ReMarkable OCR Pipeline]]: both link to [[LLM Inference Stack]], [[GitHub Repos]]
+- [[RaidLab]] and [[ReMarkable OCR Pipeline]]: both link to [[LLM Inference Stack]], [[GitHub Repos]]
 - [[GitHub Repos]] and [[AMD Instinct MI50 Build]]: both link to [[RaidLab]], [[LLM Inference Stack]]
-- [[Odysseus]] and [[AMD Instinct MI50 Build]]: both link to [[LLM Inference Stack]], [[RaidLab]]
-- [[Plex Media Conversion Pipeline]] and [[GitHub Repos]]: both link to [[RaidLab]], [[Codebox]]
-- [[Codebox]] and [[LLM Inference Stack]]: both link to [[RaidLab]], [[GitHub Repos]]
+- [[Odysseus]] and [[AMD Instinct MI50 Build]]: both link to [[RaidLab]], [[LLM Inference Stack]]
+- [[Plex Media Conversion Pipeline]] and [[GitHub Repos]]: both link to [[Codebox]], [[RaidLab]]
+- [[Codebox]] and [[LLM Inference Stack]]: both link to [[GitHub Repos]], [[RaidLab]]
 
 ## Orphans
 
