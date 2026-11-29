@@ -53,7 +53,7 @@ Notes that share neighbours but don't link to each other. Ingest decides; nothin
 - [[GitHub Repos]] and [[AMD Instinct MI50 Build]]: both link to [[RaidLab]], [[LLM Inference Stack]]
 - [[Odysseus]] and [[AMD Instinct MI50 Build]]: both link to [[RaidLab]], [[LLM Inference Stack]]
 - [[Plex Media Conversion Pipeline]] and [[GitHub Repos]]: both link to [[Codebox]], [[RaidLab]]
-- [[Codebox]] and [[LLM Inference Stack]]: both link to [[GitHub Repos]], [[RaidLab]]
+- [[Codebox]] and [[LLM Inference Stack]]: both link to [[RaidLab]], [[GitHub Repos]]
 
 ## Orphans
 
