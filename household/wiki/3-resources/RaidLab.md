@@ -1,118 +1,98 @@
 ---
-title: RaidLab
+title: "RaidLab"
 type: resource
 resource_kind: system
 area: homelab
-tags:
-  - wiki
-  - resource
-  - homelab
-  - raidlab
+tags: [wiki, resource, homelab, raidlab]
 created: 2026-10-27
-updated: 2026-11-27
-source: live-check 2026-10-27
+updated: 2026-12-06
+source: "live-check 2026-12-06"
 status: reviewed
-related:
-  - "[[Homelab]]"
-  - "[[LLM Inference Stack]]"
-  - "[[Odysseus]]"
-  - "[[LLMWIKI]]"
+related: ["[[Homelab]]", "[[LLM Inference Stack]]", "[[T.I.T.A.N and A.U.T.O]]", "[[FAITH]]", "[[Odysseus]]", "[[LLMWIKI]]", "[[Codebox]]", "[[GitHub Repos]]"]
 ---
 
 # RaidLab
 
-Wizard's primary server. **Area:** [[Homelab]]
+Wizard's main server and the **production** box ([[Codebox]] is for testing). **Area:** [[Homelab]]
 
-## Hardware (verified 2026-10-27)
+## Hardware
 
 | Part | Detail |
 |------|--------|
-| Chassis | HPE ProLiant ML350 Gen10 (tower), BIOS U41 (2025-04-17) |
-| CPU | 2× Intel Xeon Gold 6152 (22 cores / 44 threads each → 88 threads total). Both CPUs were kept after a power analysis showed only small savings from downgrading. |
-| RAM | 256 GB = 8 × 32 GB DDR4 ECC RDIMM @ 2400 MT/s (12 slots, max 3 TB) |
-| GPUs | 2× AMD Instinct MI50 32 GB (gfx906, PCI `88:00.0` and `b1:00.0`) → [[LLM Inference Stack]] |
+| Chassis | HPE ProLiant ML350 Gen10 (tower), managed through iLO |
+| CPU | 2× Intel Xeon Gold 6152 (88 threads). Both kept after a power analysis showed little saving from downgrading. |
+| RAM | 256 GB DDR4 ECC (8 × 32 GB) |
+| GPUs | 2× AMD Instinct MI50 32 GB (PCI `88:00.0`, `b1:00.0`) + **Tesla P4** 8 GB (back in since Nov 2026) → [[LLM Inference Stack]] |
 | Onboard video | Matrox G200eH3 (iLO) |
 | Boot | Unraid USB |
 
 ## Software
 
-- **OS:** Unraid **7.2.0**, kernel 6.12.54-Unraid (checked at 25 days uptime)
-- **Hostname:** `RaidLab` — LAN IP **<RAIDLAB_LAN_IP>** on `br0` (bond0 over the NICs; eth2 is the live link). Tailscale plugin installed (`tailscale1` interface present).
-- **External access:** Cloudflare Tunnel (`Unraid-Cloudflared-Tunnel`) + Nginx Proxy Manager under `<PUBLIC_DOMAIN>`
-- **Management:** agents can use the Unraid MCP (`unraid-management-agent` plugin) for status, containers and hardware
+- **Unraid 7.4.1** with a **custom kernel (6.18.64) that turns on PCIe P2P** for the MI50s. Installed 2026-11-29; the boot menu keeps a stock-kernel fallback. Every Unraid update needs the kernel (and the closed NVIDIA 580 driver for the P4) rebuilt first.
+- LAN `<RAIDLAB_LAN_IP>`; a direct 10 GbE link to [[Codebox]]; Tailscale plugin.
+- **External access:** Cloudflare Tunnel + Nginx Proxy Manager under `<PUBLIC_DOMAIN>`; local DNS in Technitium.
+- **Fans:** `fan-bridge` sets the fan speed over iLO from the GPU temperatures (and knows what Argos has loaded).
+- **Logs:** Unraid keeps no syslog across reboots by default; since the crashes of late Nov/early Dec it's mirrored to the flash and a health sampler runs.
 
 ## Storage
 
-### Array (XFS, single parity — parity2 slot empty)
+### Array (XFS, single parity)
 
-| Slot | Drive | Size | Used |
+| Slot | Drive | Size | Use (2026-12-06) |
 |------|-------|------|------|
 | parity | Toshiba MG07SCA14TE (SAS) | 14 TB | — |
-| disk1 | Water Panther W7214A520ORA014T | 14 TB | 12 T / 13 T (94 %) |
-| disk2 | Seagate Exos ST8000NM0075 (SAS) | 8 TB | 5.7 T / 7.3 T |
-| disk3 | Seagate Exos ST8000NM0075 (SAS) | 8 TB | 4.7 T / 7.3 T |
-| disk4 | Toshiba P300 HDWD130 | 3 TB | 2.1 T / 2.8 T |
+| disk1 | Water Panther W7214A520ORA014T | 14 TB | 75 % |
+| disk2 | Seagate Exos ST8000NM0075 (SAS) | 8 TB | 72 % |
+| disk3 | Seagate Exos ST8000NM0075 (SAS) | 8 TB | 66 % |
+| disk4 | Toshiba P300 HDWD130 | 3 TB | 56 % |
+| disk5 | Seagate Exos ST8000NM0075 (SAS) | 8 TB | 56 % (added since October) |
 
-Array total: **30 T, 25 T used (81 %)**. Disk1 is nearly full (94 %).
-
-### Pools (both btrfs RAID1)
+### Pools (btrfs RAID1)
 
 | Pool | Devices | Size | Used | Purpose |
 |------|---------|------|------|---------|
-| `cache` | 2× Dell Express Flash NVMe P4510 1 TB | 932 G | 362 G | appdata, system, Docker |
-| `light` | 2× Samsung 983 DCT 1.92 TB NVMe | 1.8 T | 1.3 T | LLM model library (`/mnt/light/LLMBin`) |
+| `cache` | 2× Dell P4510 1 TB NVMe | 932 G | 61 % | appdata, Docker |
+| `light` | 2× Samsung 983 DCT 1.92 TB NVMe | 1.8 T | 65 % | model library `LLMBin` |
 
-### Key shares
+Shares: `OnePiece` (main data; `HomeLab/` holds this vault's container home, docs, backups), `LLMBin`, `appdata`, `AMP`, `Anderson`, `Transcode`, `Nextcloud` (old data), `backups`, `domains`/`isos`/`system`, `lightspeed`, `lxc`, `minicomputers`, `temp`.
 
-`OnePiece` (main data, holds `HomeLab/LLMWIKI` = this vault's container home), `LLMBin` (models, on `light`), `appdata`, `Nextcloud`, `AMP` (game servers), `Anderson`, `Transcode`, `domains`/`isos`/`system` (VM + Unraid internals), `lightspeed`, `lxc`, `minicomputers`, `temp`.
-
-## VMs (libvirt)
+## VMs
 
 | VM | State | Purpose |
 |----|-------|---------|
-| HA | **running** | Home Assistant (this is why there's no HA container) |
-| PonderingOrb | **running** | RDP machine, the remote-access entry point into the homelab |
-| GlaDOS | off | |
-| WindowsServer2025 | off | |
+| HA | running | Home Assistant (updated 2026-12-04) |
+| PonderingOrb | running | RDP machine, the remote-access entry into the homelab |
+| GlaDOS, WindowsServer2025 | off | |
 
-## Docker (86 containers defined, 53 running on 2026-10-27)
+## Docker (≈110 containers, ≈95 running on 2026-12-06)
 
-Custom networks: `ai_net` (AI services, LLMWIKI), `proxynat` (n8n, mcp-kanka), `plexnet`, `br0_net` (macvlan), `immich-net`, `hermes`, `omi`, plus per-compose networks (odysseus, affine, whispercpp, mx-llamacpp). Compose Manager plugin handles the compose stacks.
+- **Networks:** `ai_net` (AI and the apps that talk to them) and `proxynat` (behind the proxy) are the only shared networks; every other app gets its own small network. Docker must never auto-pick a range that overlaps the LAN (it once swallowed part of it).
+- **One folder per app:** code (a git clone + compose) in `appdata/<app>/`, data beside it or in `appdata/_data/<app>`.
+- **All-in-one containers (since 2026-12-04):** FAITH, Overseer (Postgres inside), Milaclone and A.U.T.O each run as one container instead of a stack of sidecars.
+- **Autostart:** Unraid's own ordered autostart list holds every container that should start at boot, including compose ones (restart policies alone failed at boot on 2026-12-01).
+- **Folders:** FolderView2 groups the containers in the Docker tab.
 
-### Running stack by category
-
-| Category | Containers (host port) |
+| Category | Running containers (host port) |
 |----------|------------------------|
-| **AI / LLM** | `mx-llamacpp-ssh` (8000–8002, SSH 2222) → [[LLM Inference Stack]] · [[Odysseus]] stack: `odysseus-odysseus-1` (7005), `odysseus-searxng-1`, `odysseus-chromadb-1`, `odysseus-ntfy-1` · `argos` (8081) + `argos-postgres` · `LLMWIKI` Obsidian (3011 web, 27123/27124 REST API) · `SearXNG` (8022) · `mcp-kanka` (8765) · `milaclone-app` (4321) + `milaclone-mcp` (8383) · `postgreslitellm` (5442, DB for stopped LiteLLM) |
-| **Media** | `binhex-plexpass` · `binhex-sonarr` (8200) · `binhex-radarr` (8201) · `binhex-readarr` (8202) · `binhex-prowlarr` (8203) · `tautulli` (8210) · `Seerr` (5055) · `Plex-Auto-Languages` (unhealthy) |
-| **Downloads / VPN** | `GluetunVPN` (unhealthy) · `binhex-delugevpn` (8301) · `sabnzbdvpn` (8300) · `jackettvpn` (8302) |
-| **Network / infra** | `Nginx-Proxy-Manager-Official` · `Unraid-Cloudflared-Tunnel` · `dns-server` (Technitium) · `omada-controller` (unhealthy) · `ApacheGuacamole` · `binhex-code-server` (8108) · `qdirstat` (8103) · `fan-bridge` (5000) |
-| **Household apps** | `immich` (8407, photos; running again 2026-11-27) · `vaultwarden` (8120) · `binhex-syncthing` (8384) · `Homebox` (8111) · `mealiev1` (8110) · `vikunja` (3457) · `Wallos` (8109) · `croniclev2` (8105) · `dayglance` (6767) · `lifeglance` (6868) · `lastglance` (3100) · `epicgames-freegames` (3055) |
-| **Automation** | `n8n` (5678) · `n8n-mcp` (3456) |
-| **Gaming / voice** | `AMP` (game servers) · `TeamSpeak3` |
-| **Databases** | `mariadb-NC` (8500, Nextcloud) · `MariaDB-ManyFold` (8501) · `Redis-Manyfold` (8503) · `immich-postgresql` (8504) · `redis-immich` (8505) |
+| **AI / agents** | `argos` (8081) + `argos-postgres` · engines `mx-llamacpp-ssh`, `mx-llamacpp-cuda`, `mx-llamacpp-bonsai`, `quartz`, `llaminar`, `maya`, `whisper-ssh`, `kokoro-tts`, `sc-image-cpp` → [[LLM Inference Stack]] · [[FAITH]] `faith` (8097) · `hermes-studio` (6060, Studio + Hermes agent) · [[Odysseus]] stack (7005) · `alexandria` (8094) · `omi-local` + `omi-audio` · `milaclone` (4321/8383) · `mcp-kanka` · `legendkeepermcp` · `LLMWIKI` (3010/3011, 27123/27124) → [[LLMWIKI]] · `SearXNG` |
+| **Homelab ops** | `titan` (8130) + `titan-hands` · `auto` (8140) → [[T.I.T.A.N and A.U.T.O]] · `overseer` (8099) + `overseer-grafana` · `fan-bridge` (5000) · `gpu-status` (8071) · `pondering-orb` (8095) + `uptime-kuma` · `swarmvault` |
+| **Code / CI** | `Forgejo` (3030, SSH 222) · runners `forgebot-1`, `forgebot-2` (GPU), `forgeplay-1` · `bmo` + `bmo-docker` → [[GitHub Repos]] |
+| **Media** | `binhex-plexpass` · `binhex-sonarr` · `binhex-radarr` · `binhex-readarr` · `binhex-prowlarr` · `bazarr` · `tautulli` · `Seerr` · `Plex-Auto-Languages` · `unmanic` (8888) + `arbiter` (8116) → [[Plex Media Conversion Pipeline]] · `audiobookshelf` · `Tachidesk-Docker` |
+| **Downloads / VPN** | `sabnzbdvpn` · `binhex-delugevpn` · `jackettvpn` · `GluetunVPN` (unused) |
+| **Network / infra** | `Nginx-Proxy-Manager-Official` · `Unraid-Cloudflared-Tunnel` · `dns-server` (Technitium) · `omada-controller` · `ApacheGuacamole` · `binhex-code-server` · `qdirstat` |
+| **Household apps** | `immich` + DB/redis · `vaultwarden` · `binhex-syncthing` · `Homebox` · `mealiev1` · `allglance` + dayglance/lastglance/lifeglance/vikunja · `firefly-iii` + `coinpile` + `plaid-proxy` · `croniclev2` · `copyparty` · `mattermost` · `Obsidian-Livesync` · `manyfold` · `epicgames-freegames` · `birthday` |
+| **Automation** | `n8n` |
+| **Games** | `AMP` (game servers) |
 
-### Notable stopped containers
+### Stopped or removed
 
-- **Nextcloud: retired 2026-10-27.** `Nextcloud-ffmpeg` is stopped. Its database `mariadb-NC` (8500) **is still running** and the `Nextcloud` share still exists, so both can be removed whenever Wizard decides.
-- **`ollama-mi50`** (legacy inference), `LiteLLM`, `Kokoro-FastAPI-GPU`, `Hermes-Agent`, `whispercpp-transcriber`
-- The **omi** stack (6 containers, exited 2 days ago), **AFFiNE** stack, `Gitea`, `ArchiveBox`, `audiobookshelf`, `manyfold`, `homarrmain`, `Obsidian-Livesync`, `Tachidesk`, `Huntarr`, `Cleanarr`, `Membarr`, `requestrr`, `ffmpeg-nvidia`, old `obsidian`
-
-### Appdata (`/mnt/user/appdata`, on the `cache` pool)
-
-~105 folders, but only **58 are referenced by any existing container** — roughly 45 are leftovers from containers that were removed (per Wizard, intentional in some cases since things come and go). Checked 2026-10-27:
-
-- **Biggest folders:** `hermes-agent` **42 G** (container stopped) · `omi-local` 12 G (stack stopped) · `n8n` 12 G · `binhex-plexpass` 11 G · `odysseus` 7.1 G · `containers_backup` 6.4 G · `technitium-dnsserver` 4.9 G · `obsidian-livesync` 3.6 G (container stopped)
-- **Orphans from the old AI stack** (no container anymore): `open-webui` (909 M), `ollama-webui` (890 M), `llama.cpp` (567 M), `anythingllm` (193 M), `librechat`, `llamaswap`, `qdrant`, `qdrantLLMWIKI`, `chroma`, `chromadb`, `mem0-aio`, `mongodb` (207 M), `ffmpeg-mi50`
-- **Orphans from removed apps:** `mattermost` (208 M), `homeassistant` (now the `HA` VM), `outline`, `bazarr`, `binhex-overseerr`, `binhex-qbittorrentvpn`, `binhex-makemkv` (115 M), `binhex-filebrowser`, `HandBrake-for-Nvidia`, `Deleterr`/`deleterr`, `prefetcharr`, `chronos`, `copyparty`, `coturn`, `screego`, `mumble`, `mediamtx`, `iventoy` (171 M), `managarr`, `cronmaster`, `glances`, `tasks-md`/`tasks.md`, `dayGLANCE` (95 M; the running glance apps use `GLANCE`), `postgresql16`/`postgresql18`, `mx-llamacpp` (superseded by `mx-llama.cpp-Rocm10`)
-- **Not containers but in use:** `claude-code` (588 M — Claude Code config + memory), `composerfiles` (Compose Manager), `containers_backup`, `mcp-kanka-build`, `mcp-vault-build`
-
-> [!note] Cleanup candidates
-> The orphans add up to only a few GB except `hermes-agent` (42 G). Nothing is urgent — deleting any of these is a human decision.
+- **Removed 2026-12-06** (installed 2026-11-29, never started): `requestrr`, `homarrmain`, `ollama-mi50`, `Nextcloud-ffmpeg`, `Boxarr`, `synclounge`, `ArchiveBox`. Their Unraid templates are kept.
+- **Stopped, kept for now:** `Hermes-Agent` (the agent now lives in `hermes-studio`), `obsidian`, `n8n-mcp`, `postgreslitellm`, `Portainer-Agent`, `TeamSpeak3`, the old Omi helpers (`omi-app-hermes-agent`, `omi-apps-gateway`, `omi-firestore-ui-proxy`), `mcp-vault`, `ffmpeg-nvidia`, `dv-probe-helper`, `Cleanarr`, `Huntarr`, `Membarr`.
+- `mariadb-NC` still runs and holds the old Nextcloud database although Nextcloud was retired in Oct 2026.
 
 ## Unraid plugins
 
-Community Applications, Compose Manager, Unassigned Devices, User Scripts (+ Enhanced), CA Mover Tuning, Tailscale, Folder View 2, File Activity, unBALANCE, LXC (no LXC containers exist), GPU Statistics, RadeonTop, NVIDIA driver (kept — the Tesla P4 is coming back), Tips & Tweaks, Custom SMB Shares, RAM-Disk Docker log, btop, unraid-management-agent, dwdvm, dwpython.
+Community Applications, Compose Manager, Unassigned Devices, User Scripts (+ Enhanced), CA Mover Tuning, Tailscale, Folder View 2, File Activity, unBALANCE, LXC, GPU Statistics, RadeonTop, NVIDIA driver (built for the custom kernel), Tips & Tweaks, Custom SMB Shares, RAM-Disk Docker log, btop, unraid-management-agent, dwdvm, dwpython. Wizard's own add-ons on the flash: `amp-licence` and `plex-autoclaim` (gets Plex a fresh claim code each start).
 
-> [!note] NVIDIA cards
-> In June 2026 the box also had a Tesla P4 (Plex transcoding and small models), a T400, and an RTX 3060 that was given to a friend. No NVIDIA GPUs were detected on 2026-10-27, but per Wizard the **P4 is only temporarily removed and will be reinstalled** — the NVIDIA driver plugin stays for that.
+> [!note] Config gotcha
+> A `#` comment in `/boot/config/*.cfg` makes Unraid show a false "boot drive corrupted" banner.

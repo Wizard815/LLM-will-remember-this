@@ -4,29 +4,34 @@ type: area
 area: ai
 tags: [wiki, area, ai, raidlab]
 created: 2026-10-27
-updated: 2026-10-27
-source: "live-check 2026-10-27"
+updated: 2026-12-06
+source: "live-check 2026-12-06"
 status: reviewed
-related: ["[[LLM Inference Stack]]", "[[Odysseus]]", "[[RaidLab]]"]
+related: ["[[LLM Inference Stack]]", "[[FAITH]]", "[[Odysseus]]", "[[RaidLab]]", "[[Codebox]]", "[[LLMWIKI]]"]
 ---
 
 # Local AI
 
-Running LLMs locally on RaidLab's two MI50s, plus the apps built on top of them.
+Running models on the homelab's own GPUs, and the apps built on top of them.
 
-## Current state (verified 2026-10-27)
+## Current state (verified 2026-12-06)
 
-- **GPUs:** 2× AMD Instinct **MI50 32 GB** (gfx906), 64 GB VRAM total. The second card was added after the original [[AMD Instinct MI50 Build]], which is archived.
-- **Runtime:** llama.cpp (ROCm ≥ 10.1) in `mx-llamacpp-ssh`, built from Wizard's `mx-llama.cpp-Rocm10` fork. It replaced Ollama (stopped around September 2026). Models are **launched on demand over SSH** onto ports 8000–8002. Details: [[LLM Inference Stack]]
-- **Keeping gfx906 alive:** Wizard maintains forks that build ROCm 10 tooling for the MI50s (TheRock, ML builds, whisper.cpp, colibri, llama-swap) → [[GitHub Repos]]
-- **Models:** GGUFs in `/mnt/light/LLMBin` on the `light` NVMe pool, shared by llama.cpp, Odysseus and Argos
+- **GPUs:** 2× AMD Instinct **MI50 32 GB** (gfx906) and a **Tesla P4** in [[RaidLab]]; an MI50 + T400 in [[Codebox]]. The original single-MI50 build is archived in [[AMD Instinct MI50 Build]].
+- **Argos** is the front door for every model call: it routes, loads and unloads models across the cards, logs every call, and gives apps stable names (selectors). Details: [[LLM Inference Stack]]
+- **Keeping gfx906 alive:** Wizard maintains ROCm 10 forks (mx-llama.cpp, TheRock, ML builds, whisper.cpp, colibri) and a custom P2P Unraid kernel → [[GitHub Repos]]
+- **Models:** GGUFs in `/mnt/light/LLMBin`. The workhorse is Qwen3.6-35B-A3B (FAITH, T.I.T.A.N, A.U.T.O); small jobs use Qwen3.5-2B on the P4.
 - **Apps:**
-  - [[Odysseus]]: self-hosted AI workspace (`:7005`); it launches models on the llama.cpp box
-  - **Argos** (`:8081`): Wizard's own Go tool that **builds llama-server launch commands**; works with Odysseus and llama-swap
-  - **Hermes Agent + Hermes Studio**: on [[Codebox]]
-  - **milaclone** (`:4321` / `:8383`): Milanote-style canvas with MCP
-  - [[LLMWIKI]]: this vault
-- **Stopped:** `ollama-mi50`, `LiteLLM`, the Hermes-Agent container on RaidLab (42 G of appdata left behind), the `omi-local` stack, `Kokoro-FastAPI-GPU`, `whispercpp-transcriber`
+  - [[FAITH]]: the family assistant (text and voice), the family's front door
+  - **Hermes Studio + Hermes Agent**: one `hermes-studio` container on RaidLab since 2026-12-02
+  - [[Odysseus]]: AI workspace
+  - **Alexandria**: Wizard's TTRPG app; uses a D&D-tuned Gemma 4 26B profile (Dec 2026)
+  - **Omi** (local): conversation memory, LLM/embeddings/speech through Argos
+  - **milaclone**: Milanote-style canvas with MCP
+  - **B.M.O**: Godot test lab for agents
+  - **Overseer**: embeds what every app does for search (Qwen3-Embedding on the CPU)
+  - [[LLMWIKI]]: this vault, the agents' long-term memory
+  - Ops apps that use models only when needed → [[T.I.T.A.N and A.U.T.O]]
+- **Gone:** Ollama, LiteLLM, Open WebUI, llama-swap (Argos took over)
 - **Convention:** use the `hf` CLI, never `huggingface-cli`
 
 ## Active projects
@@ -38,6 +43,8 @@ WHERE area = "ai"
 ```
 
 ## Resources
+
+- [[LLM Inference Stack]] · [[FAITH]] · [[Odysseus]]
 
 ```dataview
 LIST
