@@ -40,7 +40,7 @@ Notes besides the hubs that tie clusters together. If one goes stale, the cluste
 
 Links between two clusters that don't go through a hub.
 
-- [[FAITH]] → [[T.I.T.A.N and A.U.T.O]]: "related: ["[[Local AI]]", "[[LLMWIKI]]", "[[T.I.T.A.N and A.U.T.O]]", "[[LLM Inference Stack]]", "[[GitHub Repos]]"]"
+- [[T.I.T.A.N and A.U.T.O]] → [[FAITH]]: "related: ["[[Homelab]]", "[[RaidLab]]", "[[Codebox]]", "[[FAITH]]", "[[LLM Inference Stack]]", "[[GitHub Repos]]"]"
 - [[LLM Inference Stack]] → [[Codebox]]: "related: ["[[Local AI]]", "[[RaidLab]]", "[[Codebox]]", "[[FAITH]]", "[[T.I.T.A.N and A.U.T.O]]", "[[AMD Instinct MI50 Build]]"]"
 - [[T.I.T.A.N and A.U.T.O]] → [[LLM Inference Stack]]: "related: ["[[Homelab]]", "[[RaidLab]]", "[[Codebox]]", "[[FAITH]]", "[[LLM Inference Stack]]", "[[GitHub Repos]]"]"
 
@@ -48,14 +48,14 @@ Links between two clusters that don't go through a hub.
 
 Notes that share neighbours but don't link to each other. Ingest decides; nothing is linked automatically.
 
-- [[LLM Inference Stack]] and [[LLMWIKI]]: both link to [[FAITH]], [[RaidLab]], [[Odysseus]]
+- [[LLM Inference Stack]] and [[LLMWIKI]]: both link to [[RaidLab]], [[Odysseus]], [[FAITH]]
 - [[Codebox]] and [[FAITH]]: both link to [[T.I.T.A.N and A.U.T.O]], [[RaidLab]], [[LLM Inference Stack]]
-- [[FAITH]] and [[Odysseus]]: both link to [[LLMWIKI]], [[LLM Inference Stack]], [[GitHub Repos]]
-- [[LLMWIKI]] and [[T.I.T.A.N and A.U.T.O]]: both link to [[FAITH]], [[RaidLab]], [[GitHub Repos]]
+- [[FAITH]] and [[Odysseus]]: both link to [[RaidLab]], [[LLMWIKI]], [[LLM Inference Stack]]
+- [[LLMWIKI]] and [[T.I.T.A.N and A.U.T.O]]: both link to [[RaidLab]], [[FAITH]], [[GitHub Repos]]
 - [[Codebox]] and [[Odysseus]]: both link to [[RaidLab]], [[LLM Inference Stack]], [[GitHub Repos]]
 - [[Odysseus]] and [[T.I.T.A.N and A.U.T.O]]: both link to [[RaidLab]], [[LLM Inference Stack]], [[GitHub Repos]]
 - [[Codebox]] and [[AMD Instinct MI50 Build]]: both link to [[RaidLab]], [[LLM Inference Stack]]
-- [[FAITH]] and [[AMD Instinct MI50 Build]]: both link to [[LLM Inference Stack]], [[RaidLab]]
+- [[FAITH]] and [[AMD Instinct MI50 Build]]: both link to [[RaidLab]], [[LLM Inference Stack]]
 
 ## Orphans
 
