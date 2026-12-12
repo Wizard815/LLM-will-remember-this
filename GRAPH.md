@@ -48,12 +48,12 @@ Links between two clusters that don't go through a hub.
 
 Notes that share neighbours but don't link to each other. Ingest decides; nothing is linked automatically.
 
-- [[LLM Inference Stack]] and [[LLMWIKI]]: both link to [[RaidLab]], [[Odysseus]], [[FAITH]]
-- [[Codebox]] and [[FAITH]]: both link to [[T.I.T.A.N and A.U.T.O]], [[RaidLab]], [[LLM Inference Stack]]
-- [[FAITH]] and [[Odysseus]]: both link to [[RaidLab]], [[LLMWIKI]], [[LLM Inference Stack]]
+- [[LLM Inference Stack]] and [[LLMWIKI]]: both link to [[Odysseus]], [[RaidLab]], [[GitHub Repos]]
+- [[Codebox]] and [[FAITH]]: both link to [[T.I.T.A.N and A.U.T.O]], [[RaidLab]], [[GitHub Repos]]
+- [[FAITH]] and [[Odysseus]]: both link to [[RaidLab]], [[LLMWIKI]], [[GitHub Repos]]
 - [[LLMWIKI]] and [[T.I.T.A.N and A.U.T.O]]: both link to [[RaidLab]], [[FAITH]], [[GitHub Repos]]
-- [[Codebox]] and [[Odysseus]]: both link to [[RaidLab]], [[LLM Inference Stack]], [[GitHub Repos]]
-- [[Odysseus]] and [[T.I.T.A.N and A.U.T.O]]: both link to [[RaidLab]], [[LLM Inference Stack]], [[GitHub Repos]]
+- [[Codebox]] and [[Odysseus]]: both link to [[RaidLab]], [[GitHub Repos]], [[LLM Inference Stack]]
+- [[Odysseus]] and [[T.I.T.A.N and A.U.T.O]]: both link to [[LLM Inference Stack]], [[RaidLab]], [[GitHub Repos]]
 - [[Codebox]] and [[AMD Instinct MI50 Build]]: both link to [[RaidLab]], [[LLM Inference Stack]]
 - [[FAITH]] and [[AMD Instinct MI50 Build]]: both link to [[RaidLab]], [[LLM Inference Stack]]
 
