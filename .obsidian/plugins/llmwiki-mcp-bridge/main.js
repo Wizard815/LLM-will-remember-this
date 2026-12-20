@@ -28,6 +28,11 @@
  *   Groups (a couple, the kids, a trip) have a shared folder groups/<id>/:
  *   its members read and write it, its readers only read it, nobody else
  *   (not the household's shared agent) sees it. The admin sees every group.
+ *   A group may also have a shared login of its own (a group token, e.g. one
+ *   "Family" login for relatives without accounts, or Home Assistant): it sees
+ *   only groups/<id>/ (shown as its root) and schema/ (not family.md), never
+ *   household/ or anyone's people/. It only reads unless the group says
+ *   login: write.
  */
 
 const { Plugin, Notice, requestUrl } = require("obsidian");
@@ -262,7 +267,8 @@ function normalizeRegistry(fm) {
     const readers = [...new Set(list(g.readers))].filter((x) => (members.has(x) || shared.has(x)) && !ms.includes(x));
     if (!ms.length) continue;
     names.forEach((n) => taken.add(n.toLowerCase()));
-    groups.set(id, { id, name: names[1], aliases: list(g.aliases), members: ms, readers });
+    // login: what the group's own token may do in groups/<id>/ (read unless it says write).
+    groups.set(id, { id, name: names[1], aliases: list(g.aliases), members: ms, readers, login: g.login === "write" ? "write" : "read" });
   }
   return { members, services, shared, groups };
 }
@@ -364,6 +370,14 @@ function principalFor(record, registry) {
     const s = registry.shared.get(record.id);
     return s ? { kind: "shared", id: s.id, name: s.name, role: "shared", audience: s.audience, label: record.label || s.name, ...groupsOf(registry, s.id) } : null;
   }
+  // A group's own login (one generic login for relatives without an account, or Home Assistant):
+  // it is the group, not a person. It sees only groups/<id>/, and writes there only with login: write.
+  if (record.kind === "group") {
+    const g = registry.groups.get(record.id);
+    if (!g) return null;
+    const write = g.login === "write";
+    return { kind: "group", id: g.id, name: g.name, role: "group", write, label: record.label || g.name, groups: write ? [g.id] : [], readGroups: write ? [] : [g.id] };
+  }
   // The master key: reads every person's notes and the household's, writes nothing, and is nobody.
   // For your own tools and backups, never for an assistant that answers people.
   if (record.kind === "master") return { kind: "master", id: "master", name: "Master key", role: "admin", label: record.label || "master" };
@@ -380,15 +394,20 @@ function mayReadParents(p) {
 /** groups/<id>/: the members write, the readers read, the admin (and the master key) see every group. */
 const GROUPS_DIR = "groups";
 const seesAllGroups = (p) => p.role === "admin" || p.kind === "master";
-const mayWriteGroup = (p, id) => (p.kind === "member" && p.role === "admin") || (p.kind === "member" && (p.groups || []).includes(id));
+const mayWriteGroup = (p, id) => (p.kind === "member" && p.role === "admin") || (p.kind === "member" && (p.groups || []).includes(id))
+  || (p.kind === "group" && p.write === true && p.id === id);
 const mayReadGroup = (p, id) => seesAllGroups(p) || mayWriteGroup(p, id) || (p.readGroups || []).includes(id);
 /** The groups whose folders a principal sees (ids), for listings; null means all of them. */
 const visibleGroups = (p) => (seesAllGroups(p) ? null : [...new Set([...(p.groups || []), ...(p.readGroups || [])])]);
+
+/** A group's shared login without login: write: its write tools are hidden and refused. */
+const readOnlyLogin = (p) => p.kind === "group" && p.write !== true;
 
 /** The folder a principal's own short-term memory lives in. */
 function homeOf(p) {
   if (p.kind === "member") return `people/${p.id}`;
   if (p.kind === "service") return "household";
+  if (p.kind === "group") return `${GROUPS_DIR}/${p.id}`;
   return null;
 }
 
@@ -409,6 +428,7 @@ function resolvePathFor(vpath, p) {
   const segs = v ? v.split("/") : [];
   if (/[\x00-\x1f]/.test(v) || segs.some((s) => s === ".." || s === "." || s.startsWith("."))) return { error: "That isn't a vault path." };
   if (!v) return { real: "", root: true, write: false };
+  if (p.kind === "group") return resolveGroupLogin(v, segs, p);
   if (segs[0] === "schema") return { real: v, write: false };
   if (segs[0] === "household") return { real: v, write: p.kind !== "shared" };
   if (segs[0] === GROUPS_DIR) {
@@ -430,9 +450,26 @@ function resolvePathFor(vpath, p) {
   return { real: `${home}/${v}`, write: true };
 }
 
+/** schema/family.md names every member, their aliases and Omi ids: not for a group's shared login. */
+const REGISTRY_FILE = "schema/family.md";
+/** A group's own login: its folder is the root; schema/ (but family.md) is read only; nothing else exists. */
+function resolveGroupLogin(v, segs, p) {
+  const home = homeOf(p);
+  if (segs[0] === "schema") return v === REGISTRY_FILE ? { error: `${REGISTRY_FILE} isn't open to ${p.name}'s shared login.` } : { real: v, write: false };
+  if (segs[0] === GROUPS_DIR && segs[1] === p.id) return { real: v, write: p.write === true };
+  if (["household", "people", GROUPS_DIR].includes(segs[0])) return { error: `${p.name}'s shared login sees only its own folder (${home}/, shown as the root) and schema/.` };
+  return { real: `${home}/${v}`, write: p.write === true };
+}
+
 /** A real vault path as the principal sees it, or null when they may not see it. */
 function toVirtual(real, p) {
   const r = normPath(real);
+  if (p.kind === "group") {
+    const home = homeOf(p);
+    if (r.startsWith(`${home}/`)) return r.slice(home.length + 1);
+    if (r.startsWith("schema/") && r !== REGISTRY_FILE) return r;
+    return null;
+  }
   if (grownUpsOnly(r) && !mayReadParents(p)) return null;
   const home = homeOf(p);
   if (home && p.kind === "member" && r.startsWith(`${home}/`)) return r.slice(home.length + 1);
@@ -1328,6 +1365,12 @@ class LlmwikiMcpBridge extends Plugin {
   /** The memory root a family principal writes to: their own, the household, or (shared/admin) a named person's. */
   familyRoot(p, person) {
     const reg = this.registry();
+    if (p.kind === "group") {
+      const g = person ? groupNamed(reg, person) : null;
+      if (person && (!g || g.id !== p.id)) throw new Error(`${p.name}'s shared login writes only to its own memory (${GROUPS_DIR}/${p.id}/), not ${person}'s.`);
+      if (!p.write) throw new Error(`${p.name}'s shared login only reads. A member of ${p.name} (or the admin) can write here; to let the login write, set login: write on the group.`);
+      return homeOf(p);
+    }
     if (!person) {
       const home = homeOf(p);
       if (home) return home;
@@ -1365,10 +1408,10 @@ class LlmwikiMcpBridge extends Plugin {
       { name: "whoami", annotations: READ, description: "Who this token belongs to, what it can read and write, and how the vault is laid out. Call it first.",
         inputSchema: { type: "object", properties: {} }, run: (a, p) => this.whoamiText(p) },
       { name: "family_members", annotations: READ, description: "The family: each member's name, role, the names they go by (aliases, Omi voice labels), and what they share with the family from their profile. Use it to keep people apart when you help more than one.",
-        inputSchema: { type: "object", properties: {} }, run: () => this.familyMembersText() },
+        inputSchema: { type: "object", properties: {} }, run: (a, p) => (p.kind === "group" ? this.groupMembersText(p) : this.familyMembersText()) },
       { name: "who_is", annotations: READ, description: "Which family member a name, nickname, Omi person name or Omi person id means. Per-conversation labels like 'Speaker 1' never name anyone. If it can't say, ask the person who they are before writing anything.",
         inputSchema: { type: "object", properties: { name: S("A name, alias, Omi person name or id") }, required: ["name"] },
-        run: (a) => { const r = resolveMember(this.registry(), a.name); return r.member ? `${a.name} is ${r.member.name} (id ${r.member.id}, ${r.member.role}).` : r.error; } },
+        run: (a, p) => { if (p.kind === "group") return `${p.name}'s shared login can't look people up. Ask the person who they are and write their name in the note.`; const r = resolveMember(this.registry(), a.name); return r.member ? `${a.name} is ${r.member.name} (id ${r.member.id}, ${r.member.role}).` : r.error; } },
       { name: "memory_log", annotations: WRITE, description: "One line in today's daily note (short-term memory) of yours, the household's or, for a shared agent, the named person's. Past tense for work done. Refuses secrets.",
         inputSchema: { type: "object", properties: { text: S("One line"), section: S("Which part of the note", { enum: Object.keys(DAILY_SECTIONS) }), source: S("Who is writing, e.g. 'hermes'"), person }, required: ["text"] },
         run: (a, p) => this.memoryLog({ ...a, source: [a.source, p.kind === "shared" ? `via ${p.label}` : null].filter(Boolean).join(", ") }, this.familyRoot(p, a.person)).then((r) => this.relabel(r, p)) },
@@ -1382,6 +1425,7 @@ class LlmwikiMcpBridge extends Plugin {
         inputSchema: { type: "object", properties: { day: S("Only this day, YYYY-MM-DD") } },
         run: (a, p) => {
           if (p.kind === "shared") throw new Error("A shared agent can't roll over memory; the admin's daily job does.");
+          if (p.kind === "group") return this.memoryRollover(a, [this.familyRoot(p)]).then((r) => this.relabel(r, p));
           return this.memoryRollover(a, p.role === "admin" ? this.allRoots() : [homeOf(p), ...(p.groups || []).map((g) => `${GROUPS_DIR}/${g}`)]).then((r) => this.relabel(r, p));
         } },
       { name: "context_for", annotations: READ, description: "Everything you should know before answering one person: their profile, today's daily note and open follow-ups (a shared agent gets only what they share, plus the household's day). Call it whenever the person you are talking to changes, and keep each person's context to their own turns.",
@@ -1429,7 +1473,8 @@ class LlmwikiMcpBridge extends Plugin {
     const out = [];
     for (const f of this.app.vault.getMarkdownFiles()) {
       // Dashboards at the vault root (HOME.md) aren't anyone's: links to them aren't broken.
-      if (p && toVirtual(f.path, p) === null && f.path.includes("/")) continue;
+      // A group's shared login doesn't get them either: GRAPH.md is the household's graph.
+      if (p && toVirtual(f.path, p) === null && (f.path.includes("/") || p.kind === "group")) continue;
       out.push({ path: f.path, text: await this.app.vault.cachedRead(f) });
     }
     return out;
@@ -1512,6 +1557,12 @@ class LlmwikiMcpBridge extends Plugin {
       if (p.role === "admin") lines.push("As admin you also see people/<id>/ for every member. Don't bring one person's private notes into another's conversation.");
       if (p.role === "child") lines.push("household/parents/ is for the grown-ups and isn't in your view.");
       lines.push("Notes at the root are about you; household/ is shared; anything about another person is theirs.");
+    } else if (p.kind === "group") {
+      lines.push(`This is ${p.name}'s shared login: one login for everyone in ${p.name} who has no account of their own (and apps such as Home Assistant). It is nobody in particular.`);
+      lines.push(`Your view of the vault: ${p.name}'s folder (${GROUPS_DIR}/${p.id}/) at the root, and schema/ (rules and templates, read only). household/ and every person's notes aren't in your view.`);
+      lines.push(p.write ? "You read and write here: name who said or asked something in the text when you can tell." : `You only read here; ${p.name}'s members write it.`);
+      lines.push("Rules: schema/agents.md. Never store secrets.");
+      return lines.join("\n");
     } else if (p.kind === "service") {
       lines.push("You write to the household's memory: daily/, inbox/ and raw/sources/ here are household/'s.");
     } else {
@@ -1542,6 +1593,14 @@ class LlmwikiMcpBridge extends Plugin {
     return out.join("\n").trim() || "No family members yet (schema/family.md).";
   }
 
+  /** For a group's shared login: just who is in the group, by name (no aliases, Omi ids or profiles). */
+  groupMembersText(p) {
+    const reg = this.registry();
+    const g = reg.groups.get(p.id);
+    const names = g ? g.members.map((x) => (reg.members.get(x) || { name: x }).name) : [];
+    return `${p.name} is looked after by ${names.join(", ") || "nobody yet"}. This shared login is for everyone in ${p.name} without an account of their own; it can't look anyone up.`;
+  }
+
   async readCapped(path, max = MAX_CONTEXT_CHARS) {
     const f = this.app.vault.getAbstractFileByPath(path);
     if (!f || f.children) return "";
@@ -1553,6 +1612,12 @@ class LlmwikiMcpBridge extends Plugin {
   async contextFor(person, p) {
     const reg = this.registry();
     const day = ymd(new Date());
+    if (p.kind === "group") {
+      // A shared login is nobody in particular: only the group's own day, never a person's profile.
+      const g = groupNamed(reg, person || p.id);
+      if (person && (!g || g.id !== p.id)) throw new Error(`${p.name}'s shared login can't look up ${person}: it sees only ${p.name}'s own notes.`);
+      return this.relabel([`# Context for ${p.name} (shared login)`, "", `## ${p.name} today (${day})`, "", (await this.readCapped(`${GROUPS_DIR}/${p.id}/daily/${day}.md`)) || "(nothing logged yet)"].join("\n"), p);
+    }
     let target = null;
     if (person && !isHousehold(person)) {
       const r = resolveMember(reg, person);
@@ -1623,11 +1688,15 @@ class LlmwikiMcpBridge extends Plugin {
     }
     if (!segs.length && !speakers.size && owner) speakers.set(owner.id, owner);
     let roots;
-    if (p.kind === "member" && p.role !== "admin") roots = [`people/${p.id}`];
+    if (p.kind === "group") {
+      // A shared login files only into its own group's folder, never into the speakers' people/.
+      if (a.group && (groupNamed(reg, a.group) || {}).id !== p.id) throw new Error(`group: ${p.name}'s shared login files only into ${p.name}.`);
+      roots = [this.familyRoot(p)];
+    } else if (p.kind === "member" && p.role !== "admin") roots = [`people/${p.id}`];
     else if (p.kind === "service") roots = ["household"];
     else roots = [...speakers.keys()].map((id) => `people/${id}`);
-    if (a.shared && p.kind !== "service") roots.push("household");
-    if (a.group) {
+    if (a.shared && p.kind !== "service" && p.kind !== "group") roots.push("household");
+    if (a.group && p.kind !== "group") {
       if (!groupNamed(reg, a.group)) throw new Error(`group: "${a.group}" isn't a group in schema/family.md.`);
       roots.push(this.familyRoot(p, a.group));
     }
@@ -1668,6 +1737,7 @@ class LlmwikiMcpBridge extends Plugin {
     if (r.root) {
       const home = homeOf(p);
       const own = home ? this.childrenOf(home) : [];
+      if (p.kind === "group") return JSON.stringify({ files: [...own, "schema/"] }, null, 2);
       const groups = visibleGroups(p);
       const g = groups === null ? ["groups/"] : groups.filter((id) => this.registry().groups.has(id)).map((id) => `groups/${id}/`);
       return JSON.stringify({ files: [...own, "household/", ...g, "schema/", ...(p.role === "admin" ? ["people/"] : [])] }, null, 2);
@@ -1760,7 +1830,7 @@ class LlmwikiMcpBridge extends Plugin {
       case "ping":
         return ok({});
       case "tools/list":
-        return ok({ tools: this.familyTools().map(({ name, description, inputSchema, annotations }) => ({ name, description, inputSchema, annotations })) });
+        return ok({ tools: this.familyTools().filter((t) => !readOnlyLogin(p) || (t.annotations && t.annotations.readOnlyHint !== false)).map(({ name, description, inputSchema, annotations }) => ({ name, description, inputSchema, annotations })) });
       case "tools/call": {
         const name = msg.params && msg.params.name;
         const tool = this.familyTools().find((t) => t.name === name);
@@ -1770,6 +1840,9 @@ class LlmwikiMcpBridge extends Plugin {
         if (bad) return ok({ content: [{ type: "text", text: `${name}: ${bad}. Nothing was done.` }], isError: true });
         if (p.kind === "master" && tool.annotations && tool.annotations.readOnlyHint === false) {
           return ok({ content: [{ type: "text", text: `${name}: the master key only reads. Use a person's or the household's token to write.` }], isError: true });
+        }
+        if (readOnlyLogin(p) && tool.annotations && tool.annotations.readOnlyHint === false) {
+          return ok({ content: [{ type: "text", text: `${name}: ${p.name}'s shared login only reads. Nothing was written.` }], isError: true });
         }
         try {
           const text = await tool.run(args, p);

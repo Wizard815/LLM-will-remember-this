@@ -28,6 +28,9 @@ per line, same shape).
 - **groups**: a folder `groups/<id>/` that some of the family share (a couple, the kids, a trip), laid
   out like a person's. `members` read and write it; `readers` (members or shared agents) only read it;
   the admin sees every group. The family's shared agent doesn't see a group unless it is a reader.
-  A group can't be called anything a member is called.
+  A group can't be called anything a member is called. `token <group id>` makes a shared login for
+  the group (e.g. one "Family" login for relatives without an account, or Home Assistant): it sees
+  only `groups/<id>/` and `schema/` (not this file), never `household/` or `people/`, and only
+  reads unless the group has `login: write`.
 
 Tokens are never stored here: `family-setup.mjs token <id>` prints one once and keeps only its hash.

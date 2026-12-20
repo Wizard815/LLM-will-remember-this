@@ -89,6 +89,7 @@ The registry is [[family|schema/family.md]] (front matter: `members`, `services`
 | A **shared agent** (one assistant for the whole house) | short-term memory (`memory_log`, `memory_capture`, `memory_add_source`) of the person it names, on every write; `household/` | `household/`, `schema/`, each profile's "Shared with the family" section — **never** private notes |
 | A group's **members** | `groups/<id>/`, as well as their own | `groups/<id>/` |
 | A group's **readers** (a member or a shared agent) | nothing there | `groups/<id>/` |
+| A group's **shared login** (one token for the group, e.g. Family) | `groups/<id>/` only, and only with `login: write` | `groups/<id>/` (as its root) and `schema/` except `family.md` |
 
 ### Groups
 
@@ -105,6 +106,22 @@ node scripts/family-setup.mjs add-group us "Wizard & Sam" --member wizard --memb
 node scripts/family-setup.mjs add-group kids "The kids" --member robin --reader sam --reader faith-parents
 node scripts/family-setup.mjs update-group kids --member jo --drop faith-parents
 node scripts/family-setup.mjs remove kids          # its folder stays, for the admin
+```
+
+### A group's shared login (Family)
+
+Some relatives won't make an account. A group can have **one shared login** for all of them: `token <group id>`. Home Assistant can use the same kind of token.
+
+- It is the group, not a person. It sees only `groups/<id>/` (shown as its root) and `schema/` (but not `family.md`, which lists everyone's aliases and Omi ids).
+- It never sees `household/`, `household/parents/`, anyone's `people/` or another group. `context_for`, `family_members` and `who_is` don't tell it about people.
+- It **only reads** unless the group has `login: write`. A read-only login doesn't even list the write tools.
+- With `login: write`, every write lands in `groups/<id>/`. `conversation_log` files there only, never into the speakers' own folders.
+- Anyone with the token is "Family". If someone needs privacy, give them their own account (`add-member`).
+
+```
+node scripts/family-setup.mjs add-group family Family --member wizard --member sam
+node scripts/family-setup.mjs token family --label home-assistant     # read only
+node scripts/family-setup.mjs update-group family --login write       # let the login write too
 ```
 
 What goes wrong: a group can't share a name, alias or id with a member or another group (`add-group` refuses it, and the bridge ignores such a group). A member who leaves the family leaves their groups; a group left with nobody goes. `groups/` is gitignored like `people/`, because this repo is public.

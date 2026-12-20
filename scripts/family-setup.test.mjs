@@ -190,3 +190,24 @@ test("group folders are ignored by git, like people/ (the repo is public)", () =
   const out = execFileSync("git", ["check-ignore", "groups/us/wiki/x.md"], { cwd: REPO, encoding: "utf8" });
   assert.match(out, /groups\/us/);
 });
+
+test("groups: a shared login for a group (Family, Home Assistant): token, --login, revoked on remove", async () => {
+  const v = legacyVault();
+  await cli(v, "init", "--name", "Wizard", "--id", "wizard");
+  await cli(v, "add-member", "--name", "Sam");
+  await cli(v, "add-group", "family", "Family", "--member", "wizard", "--member", "sam");
+  const { token } = await cli(v, "token", "family", "--label", "home-assistant");
+  assert.match(token, /^llmw_/);
+  const rec = readTokens(v).find((t) => t.id === "family");
+  assert.equal(rec.kind, "group");
+  assert.equal(rec.hash, createHash("sha256").update(token).digest("hex"));
+  assert.equal(readFamily(v).groups[0].login, undefined, "read only unless asked");
+  await assert.rejects(cli(v, "update-group", "family", "--login", "maybe"), /read or write/);
+  await cli(v, "update-group", "family", "--login", "write");
+  assert.equal(readFamily(v).groups[0].login, "write");
+  await assert.rejects(cli(v, "token", "family", "--as", "member"), /--as member/);
+  await cli(v, "add-shared", "house", "House");
+  await assert.rejects(cli(v, "add-group", "house", "The house", "--member", "sam"), /service or shared agent/);
+  assert.deepEqual(await cli(v, "remove", "family"), { removed: "family", tokens: 1 });
+  assert.equal(readTokens(v).filter((t) => t.id === "family").length, 0);
+});

@@ -11,10 +11,14 @@
 //   node scripts/family-setup.mjs add-group <id> <name>   a folder some of the family share, groups/<id>/
 //                                  --member X (repeatable)  who reads and writes it (a couple, the kids, a trip)
 //                                  [--reader X]             who only reads it (a member or a shared agent)
+//                                  [--login read|write]     what the group's own token may do (default read)
 //   node scripts/family-setup.mjs update-group <id>       --member X / --reader X adds, --drop X takes out
+//                                  [--login read|write]
 //   node scripts/family-setup.mjs token <id>              prints a new token once; only its hash is kept
 //                                  [--as member]          for the admin: a token that sees only their own notes
 //                                                          (for an assistant like FAITH that also serves shared screens)
+//   node scripts/family-setup.mjs token <group id>        a shared login for the group (relatives without an account,
+//                                                          Home Assistant): sees only groups/<id>/ and schema/
 //   node scripts/family-setup.mjs token master            a read-only key to everyone's notes (your own tools, backups);
 //                                                          never give it to an assistant that answers people
 //   node scripts/family-setup.mjs update <id> [flags]     add names or Omi ids to someone
@@ -113,7 +117,10 @@ per line, same shape).
 - **groups**: a folder \`groups/<id>/\` that some of the family share (a couple, the kids, a trip), laid
   out like a person's. \`members\` read and write it; \`readers\` (members or shared agents) only read it;
   the admin sees every group. The family's shared agent doesn't see a group unless it is a reader.
-  A group can't be called anything a member is called.
+  A group can't be called anything a member is called. \`token <group id>\` makes a shared login for
+  the group (e.g. one "Family" login for relatives without an account, or Home Assistant): it sees
+  only \`groups/<id>/\` and \`schema/\` (not this file), never \`household/\` or \`people/\`, and only
+  reads unless the group has \`login: write\`.
 
 Tokens are never stored here: \`family-setup.mjs token <id>\` prints one once and keeps only its hash.
 `;
@@ -145,7 +152,7 @@ export function issueToken(vault, id, label = "", as = "") {
   const fam = readFamily(vault);
   // "master": a read-only key to every person's notes and the household's (for your own tools, never an assistant).
   const kind = id === "master" ? "master" : fam.members.some((m) => m.id === id) ? "member" : fam.services.some((s) => s.id === id) ? "service"
-    : fam.shared_agents.some((s) => s.id === id) ? "shared" : null;
+    : fam.shared_agents.some((s) => s.id === id) ? "shared" : (fam.groups || []).some((g) => g.id === id) ? "group" : null;
   if (!kind) throw new Error(`"${id}" isn't in schema/family.md; add them first.`);
   if (as && (as !== "member" || kind !== "member")) throw new Error(`--as member is the only choice, and only for a family member's token.`);
   const token = `llmw_${randomBytes(24).toString("base64url")}`;
@@ -446,6 +453,8 @@ export function groupProblem(fam, g) {
   const clash = [g.id, g.name, ...(g.aliases || [])].find((n) => taken.has(String(n).toLowerCase()));
   if (clash) return `"${clash}" already means someone (or another group); a group needs a name of its own`;
   if (!g.members.length) return "a group needs at least one member (--member <id>)";
+  if (g.login !== undefined && !["read", "write"].includes(g.login)) return `--login is read or write, not "${g.login}"`;
+  if ([...fam.services, ...fam.shared_agents].some((x) => x.id === g.id)) return `"${g.id}" is already a service or shared agent's id; tokens would mix them up`;
   const ids = new Set(fam.members.map((m) => m.id));
   const readable = new Set([...ids, ...fam.shared_agents.map((s) => s.id)]);
   const bad = g.members.find((x) => !ids.has(x)) || (g.readers || []).find((x) => !readable.has(x));
@@ -535,6 +544,7 @@ export async function run(argv, { interactive = process.stdin.isTTY } = {}) {
         if ((fam.groups || []).some((g) => g.id === id)) throw new Error(`${id} is already a group; use update-group`);
         const g = { id, name: name.join(" ") || id, members: [...new Set(args.member)], ...(args.reader.length ? { readers: [...new Set(args.reader)] } : {}) };
         if (args.alias.length) g.aliases = args.alias;
+        if (args.login) g.login = args.login;
         const why = groupProblem(fam, g);
         if (why) throw new Error(why);
         fam.groups = [...(fam.groups || []), g];
@@ -551,13 +561,14 @@ export async function run(argv, { interactive = process.stdin.isTTY } = {}) {
         const next = { ...g, members: [...new Set([...g.members, ...args.member])].filter((x) => !drop.has(x)),
           readers: [...new Set([...(g.readers || []), ...args.reader])].filter((x) => !drop.has(x) && !args.member.includes(x)) };
         if (args.name) next.name = args.name;
+        if (args.login) next.login = args.login;
         if (args.alias.length) next.aliases = [...new Set([...(g.aliases || []), ...args.alias])];
         if (!next.readers.length) delete next.readers;
         const why = groupProblem(fam, next);
         if (why) throw new Error(why);
         fam.groups[fam.groups.indexOf(g)] = next;
         writeFamily(vault, fam);
-        log(`Updated ${next.name}: members ${next.members.join(", ")}${next.readers ? `; readers ${next.readers.join(", ")}` : ""}.`);
+        log(`Updated ${next.name}: members ${next.members.join(", ")}${next.readers ? `; readers ${next.readers.join(", ")}` : ""}; its shared login ${next.login === "write" ? "reads and writes" : "only reads"}.`);
         return next;
       }
       case "token": {
@@ -591,10 +602,12 @@ export async function run(argv, { interactive = process.stdin.isTTY } = {}) {
           .filter((g) => g.members.length || !emptied.push(g.id));
         writeFamily(vault, fam);
         if (key === "groups") {
-          log(`Removed the group ${x.name}. Its folder groups/${id}/ is kept; only the admin can open it now.`);
-          return { removed: id, tokens: 0 };
+          const n = revoke(vault, id);
+          log(`Removed the group ${x.name} and ${n} shared login token(s). Its folder groups/${id}/ is kept; only the admin can open it now.`);
+          return { removed: id, tokens: n };
         }
-        if (emptied.length) log(`The group(s) ${emptied.join(", ")} had nobody left and were removed; their folders are kept.`);
+        for (const g of emptied) revoke(vault, g);
+        if (emptied.length) log(`The group(s) ${emptied.join(", ")} had nobody left and were removed, with their shared logins; their folders are kept.`);
         const n = revoke(vault, id);
         log(`Removed ${x.name} and ${n} token(s).${key === "members" ? ` Their folder people/${id}/ is kept; only the admin can open it now. Delete it yourself if they want it gone.` : ""}`);
         return { removed: id, tokens: n };
@@ -610,7 +623,7 @@ export async function run(argv, { interactive = process.stdin.isTTY } = {}) {
         for (const m of fam.members) log(`member  ${m.id.padEnd(18)} ${m.name} (${m.role}) tokens: ${n(m.id)}`);
         for (const s of fam.services) log(`service ${s.id.padEnd(18)} ${s.name} tokens: ${n(s.id)}`);
         for (const s of fam.shared_agents) log(`shared  ${s.id.padEnd(18)} ${s.name} tokens: ${n(s.id)}`);
-        for (const g of fam.groups || []) log(`group   ${g.id.padEnd(18)} ${g.name}: ${g.members.join(", ")}${g.readers ? ` (read by ${g.readers.join(", ")})` : ""}`);
+        for (const g of fam.groups || []) log(`group   ${g.id.padEnd(18)} ${g.name}: ${g.members.join(", ")}${g.readers ? ` (read by ${g.readers.join(", ")})` : ""} shared login: ${g.login === "write" ? "write" : "read"}, tokens: ${n(g.id)}`);
         return fam;
       }
       default:

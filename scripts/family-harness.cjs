@@ -70,6 +70,7 @@ function setup(extra = {}, family = FAMILY) {
     { hash: hash("t-robin"), kind: "member", id: "robin" },
     { hash: hash("t-parents"), kind: "shared", id: "faith-parents" },
     { hash: hash("t-master"), kind: "master", id: "master", label: "backups" },
+    { hash: hash("t-family"), kind: "group", id: "family", label: "home-assistant" },
   ];
   const app = {
     vault, plugins: { plugins: {} },
