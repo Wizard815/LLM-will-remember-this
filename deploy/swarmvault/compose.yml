@@ -1,8 +1,6 @@
 # SwarmVault trial next to LLMWIKI. See README.md in this folder.
 services:
   swarmvault:
-    labels:
-      net.unraid.docker.icon: "/mnt/user/appdata/icons/png/swarmvault.png"
     build: .
     container_name: swarmvault
     restart: unless-stopped
