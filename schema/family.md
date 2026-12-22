@@ -4,7 +4,8 @@ type: registry
 tags: [registry]
 members:
   - {"id":"wizard","name":"Wizard","role":"admin","aliases":["Wiz"],"voice":[]}
-services: []
+services:
+  - {"id":"upstream-manager","name":"Upstream Manager"}
 shared_agents:
   - {"id":"faith","name":"FAITH"}
 groups: []
