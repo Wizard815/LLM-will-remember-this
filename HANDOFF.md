@@ -2,7 +2,7 @@
 
 Written 2026-12-24. Read this first if you are a model or person picking the work up cold.
 
-**Nothing is waiting to be merged.** `main` is the live vault; `handoff` is a copy of it plus this file.
+**Nothing is waiting to be merged.** `main` is the live vault. Start from `main`; the `handoff` branch only adds this file.
 
 ## What this is
 
