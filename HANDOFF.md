@@ -26,14 +26,20 @@ working, keep edits small, and make code changes on a branch.
 The owner's rule, 2026-12-25:
 
 - **Start from `handoff`.** Make a new branch from it and open your pull request into `handoff`, not `main`.
-- **Claude merges, local models do not.** Claude merges pull requests into `handoff`, and the next work builds on that.
-- **`main` gets only what the owner has approved.** Claude takes an approved pull request there, then brings `handoff` level
-  with `main` again. `handoff` can hold work that is not approved yet, so approving one pull request does not move the rest of
-  it: Claude carries over only that pull request's own commits. Keep each pull request to one change, so this stays easy.
+- **Local models build this project from now on.** Claude is no longer on it day to day, and joins only when the owner asks.
+- **The owner merges into `handoff`**, unless the owner has told you that you may. While one pull request waits, take the next
+  task on its own branch from `handoff`. If it needs the waiting work, branch from that work and say so in the pull request.
+- **`main` gets only what the owner has approved.** `handoff` can hold work that is not approved yet, so an approved pull
+  request goes there with its own commits only, on a pull request of its own. After that, `main` is merged back into `handoff`.
+  Do this only when the owner asks you to. Keep each pull request to one change, so it stays easy.
 - Never push straight to `handoff` or `main`, and never go around the review rule.
 - **`handoff` falls behind here**, because the vault commits its notes to `main` all the time. Merge `main` into your branch
   first. Notes themselves are written in the live vault, following `schema/agents.md`, not through pull requests.
 - No checks run on GitHub here: run the tests below and put the result in the pull request.
+
+## What to do next
+
+No code task is open here. One small cleanup: remove `deploy/swarmvault/compose.yml.bak-20261220`, a leftover backup file.
 
 ## Check
 
@@ -48,4 +54,3 @@ for t in scripts/*.test.*; do node "$t" || echo "FAILED: $t"; done    # all 8 pa
 - `GRAPH.md` is written by the plugin every hour. Do not edit it.
 - Only the Ingest and Capture workflows may write to `household/wiki/`.
 - Tabletop campaign content belongs in Alexandria, not here.
-- Small cleanup: `deploy/swarmvault/compose.yml.bak-20261220` is a leftover backup file.
