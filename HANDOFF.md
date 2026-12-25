@@ -2,7 +2,8 @@
 
 Written 2026-12-24. Read this first if you are a model or person picking the work up cold.
 
-**Nothing is waiting to be merged.** `main` is the live vault. Start from `main`; the `handoff` branch only adds this file.
+**Which branch to start from:** `handoff` for code and docs work, after merging the latest `main` into your branch. `main` is the live
+vault and moves by itself. See "Branches and pull requests". Nothing is waiting to be merged.
 
 ## What this is
 
@@ -19,6 +20,20 @@ working, keep edits small, and make code changes on a branch.
 | `household/wiki/` | The shared wiki: 1-projects, 2-areas, 3-resources, 4-archive |
 | `.obsidian/plugins/llmwiki-mcp-bridge/` | The code: MCP tools, search, the graph, per-person tokens |
 | `scripts/` | Tests and family setup |
+
+## Branches and pull requests
+
+The owner's rule, 2026-12-25:
+
+- **Start from `handoff`.** Make a new branch from it and open your pull request into `handoff`, not `main`.
+- **Claude merges, local models do not.** Claude merges pull requests into `handoff`, and the next work builds on that.
+- **`main` gets only what the owner has approved.** Claude takes an approved pull request there, then brings `handoff` level
+  with `main` again. `handoff` can hold work that is not approved yet, so approving one pull request does not move the rest of
+  it: Claude carries over only that pull request's own commits. Keep each pull request to one change, so this stays easy.
+- Never push straight to `handoff` or `main`, and never go around the review rule.
+- **`handoff` falls behind here**, because the vault commits its notes to `main` all the time. Merge `main` into your branch
+  first. Notes themselves are written in the live vault, following `schema/agents.md`, not through pull requests.
+- No checks run on GitHub here: run the tests below and put the result in the pull request.
 
 ## Check
 
